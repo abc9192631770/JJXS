@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>LCA & Genetics: 矩阵版近交计算器 (专业版)</title>
+    <!-- MathJax 渲染配置 -->
+    <script type="text/x-mathjax-config">
+      MathJax.Hub.Config({
+        tex2jax: { inlineMath: [['$','$'], ['\\(','\\)']], processEscapes: true }
+      });
+    </script>
+    <script type="text/javascript" async
+      src="https://cdnjs.cloudflare.com">
+    </script>
+    <style>
+        :root { --primary: #2c3e50; --accent: #3498db; --success: #27ae60; --bg: #f8fafc; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); padding: 20px; color: #333; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); }
+        h1 { color: var(--primary); text-align: center; font-size: 1.6rem; margin-bottom: 25px; border-bottom: 2px solid #eee; padding-bottom: 15px; }
+        
+        .grid { display: grid; grid-template-columns: 420px 1fr; gap: 25px; }
+        .card { border: 1px solid #e2e8f0; padding: 20px; border-radius: 12px; background: #fff; }
+        h3 { font-size: 1.1rem; margin-top: 0; margin-bottom: 15px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+        
+        /* 录入样式 */
+        .section-label { font-size: 0.8rem; font-weight: bold; color: #64748b; text-transform: uppercase; margin-bottom: 10px; display: block; }
+        .single-input-group { display: flex; gap: 8px; margin-bottom: 15px; }
+        input, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; transition: 0.2s; }
+        input:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1); }
+        
+        /* 文件上传美化 */
+        .file-drop-area {
+            border: 2px dashed #cbd5e1; border-radius: 10px; padding: 20px; text-align: center;
+            background: #f1f5f9; transition: 0.3s; cursor: pointer; position: relative; margin-bottom: 15px;
+        }
+        .file-drop-area:hover { border-color: var(--accent); background: #eef2ff; }
+        .file-drop-area input[type="file"] { position: absolute; width: 100%; height: 100%; top: 0; left: 0; opacity: 0; cursor: pointer; }
+        .file-msg { font-size: 0.85rem; color: #475569; }
+
+        /* 按钮样式 */
+        button { 
+            padding: 10px 15px; border: none; border-radius: 6px; cursor: pointer; 
+            font-weight: 600; font-size: 0.9rem; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 5px;
+        }
+        .btn-primary { background: var(--accent); color: white; width: 100%; }
+        .btn-primary:hover { background: #2980b9; }
+        .btn-success { background: var(--success); color: white; width: 100%; margin-top: 20px; font-size: 1.1rem; height: 50px; }
+        .btn-outline { border: 1px solid #cbd5e1; background: white; color: #64748b; }
+        .btn-outline:hover { background: #f1f5f9; }
+
+        /* 表格样式 */
+        .table-wrapper { max-height: 480px; overflow-y: auto; border: 1px solid #eee; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th { background: #f8fafc; position: sticky; top: 0; z-index: 10; padding: 12px; text-align: left; color: #64748b; font-weight: 600; }
+        td { padding: 10px 12px; border-top: 1px solid #f1f5f9; }
+        tr:hover { background: #fdfdfd; }
+
+        /* 结果样式 */
+        .result-area { margin-top: 25px; padding: 25px; background: #ecfdf5; border-radius: 15px; border-left: 6px solid var(--success); display: none; }
+        .badge { background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; }
+        .fraction-text { color: #64748b; font-size: 0.85rem; margin-left: 12px; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>谱系近交修正计算器 (A-Matrix 严谨版)</h1>
+    
+    <div class="grid">
+        <!-- 左侧输入栏 -->
+        <div class="card">
+            <h3>📥 数据录入</h3>
+            
+            <span class="section-label">1. 手动录入单体</span>
+            <div class="single-input-group">
+                <input type="text" id="nodeName" placeholder="个体 ID">
+                <input type="text" id="faName" placeholder="父">
+                <input type="text" id="moName" placeholder="母">
+            </div>
+            <button class="btn-primary" onclick="addSingle()">➕ 添加到数据库</button>
+            
+            <div style="margin: 20px 0; border-top: 1px solid #f1f5f9;"></div>
+
+            <span class="section-label">2. 批量文本/TXT 导入</span>
+            <textarea id="importArea" placeholder="格式：[个体] [父] [母]&#10;例如：&#10;A1 S D&#10;B T A1" style="height: 70px; width: 355px;"></textarea>
+            
+            <div class="file-drop-area" id="dropArea">
+                <span class="file-msg">📄 点击或拖拽 TXT 文件到此处</span>
+                <input type="file" id="fileInput" accept=".txt">
+            </div>
+            
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-outline" style="flex: 1;" onclick="processText()">录入文本</button>
+                <button class="btn-outline" style="flex: 1;" onclick="processFile()">读取文件</button>
+            </div>
+            <p style="font-size: 0.7rem; color: #94a3b8; margin-top: 10px;">
+                💡 父母缺失请用 "-" 表示。计算基于 A-Matrix 迭代，请确保录入顺序符合拓扑序（先祖先，后后代）。
+            </p>
+        </div>
+
+        <!-- 右侧数据库 -->
+        <div class="card">
+            <h3>📊 谱系数据库 (当前队列)</h3>
+            <div class="table-wrapper">
+                <table id="pedTable">
+                    <thead>
+                        <tr><th>个体</th><th>父亲</th><th>母亲</th><th style="width: 50px;"></th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div style="margin-top: 15px; display: flex; gap: 10px;">
+                <button class="btn-outline" onclick="clearData()">清空全部</button>
+                <button class="btn-outline" style="color: #673ab7; border-color: #d1c4e9;" onclick="initDemo()">载入测试样例</button>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn-success" onclick="mainCompute()">⚡ 开始执行 A-Matrix 矩阵递归计算</button>
+
+    <!-- 结果区域 -->
+    <div id="resultArea" class="result-area">
+        <h3 style="color: #065f46;">计算分析报告</h3>
+        <div id="resDetail"></div>
+    </div>
+</div>
+
+<script>
+    let pedigree = [];
+
+    // 单个添加
+    function addSingle() {
+        const id = document.getElementById('nodeName').value.trim();
+        const f = document.getElementById('faName').value.trim() || null;
+        const m = document.getElementById('moName').value.trim() || null;
+        if (!id) return;
+        if (pedigree.some(p => p.id === id)) return alert("个体已存在");
+        pedigree.push({id, f: (f==='-'?null:f), m: (m==='-'?null:m)});
+        updateUI();
+        document.getElementById('nodeName').value = "";
+        document.getElementById('faName').value = "";
+        document.getElementById('moName').value = "";
+    }
+
+    // 文本导入
+    function processText() {
+        const text = document.getElementById('importArea').value.trim();
+        if (!text) return;
+        parseAndStore(text);
+        document.getElementById('importArea').value = "";
+    }
+
+    // 文件导入
+    function processFile() {
+        const file = document.getElementById('fileInput').files[0];
+        if (!file) return alert("请先选择文件");
+        const reader = new FileReader();
+        reader.onload = (e) => parseAndStore(e.target.result);
+        reader.readAsText(file);
+    }
+
+    function parseAndStore(content) {
+        const lines = content.split(/\r?\n/);
+        let count = 0;
+        lines.forEach(line => {
+            const p = line.trim().split(/\s+/);
+            if (p.length >= 1 && p[0]) {
+                const id = p[0];
+                const f = (!p[1] || p[1] === '-') ? null : p[1];
+                const m = (!p[2] || p[2] === '-') ? null : p[2];
+                if (!pedigree.some(x => x.id === id)) {
+                    pedigree.push({id, f, m});
+                    count++;
+                }
+            }
+        });
+        updateUI();
+        alert(`成功新增 ${count} 条记录`);
+    }
+
+    function updateUI() {
+        const tbody = document.querySelector("#pedTable tbody");
+        tbody.innerHTML = pedigree.map((n, i) => `
+            <tr>
+                <td><b>${n.id}</b></td>
+                <td>${n.f || '-'}</td>
+                <td>${n.m || '-'}</td>
+                <td><button onclick="deleteNode(${i})" style="color:#ef4444; background:none; padding:0;">✕</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function deleteNode(i) { pedigree.splice(i, 1); updateUI(); }
+    function clearData() { pedigree = []; updateUI(); document.getElementById('resultArea').style.display="none"; }
+
+    function initDemo() {
+        clearData();
+        const demo = [
+            ["A3",null,null], ["A2",null,null], ["T","A3",null], 
+            ["A1","A3","A2"], ["B","T","A2"], ["S","B","A1"], 
+            ["D","S","A1"], ["X","S","D"]
+        ];
+        demo.forEach(d => pedigree.push({id: d[0], f: d[1], m: d[2]}));
+        updateUI();
+    }
+
+    function mainCompute() {
+        if (!pedigree.length) return;
+        let nodes = pedigree.map(p => p.id);
+        let A = {};
+        nodes.forEach(id => { A[id] = {}; nodes.forEach(id2 => A[id][id2] = 0); });
+
+        let report = "";
+        pedigree.forEach((curr, i) => {
+            let id = curr.id, fi = curr.f, mi = curr.m;
+            for (let j = 0; j <= i; j++) {
+                let jId = nodes[j], val = 0;
+                if (id === jId) {
+                    val = 1 + 0.5 * ((fi && mi && A[fi][mi]) ? A[fi][mi] : 0);
+                } else {
+                    let t1 = (fi && A[fi][jId]) ? A[fi][jId] : 0;
+                    let t2 = (mi && A[mi][jId]) ? A[mi][jId] : 0;
+                    val = 0.5 * (t1 + t2);
+                }
+                A[id][jId] = A[jId][id] = val;
+            }
+            let f_val = A[id][id] - 1;
+            report += `
+                <div style="margin-bottom:12px; padding-bottom:8px; border-bottom:1px dashed #d1fae5;">
+                    <b>${id}</b>: <span class="badge">F = ${f_val.toFixed(5)}</span>
+                    <span class="fraction-text">(约 ${toFraction(f_val)})</span>
+                </div>`;
+        });
+
+        const resDiv = document.getElementById('resDetail');
+        document.getElementById('resultArea').style.display = "block";
+        resDiv.innerHTML = report;
+        if (window.MathJax) MathJax.Hub.Queue(["Typeset", MathJax.Hub, resDiv]);
+    }
+
+    function toFraction(dec) {
+        if (dec < 0.00001) return "0";
+        if (Math.abs(dec - 1) < 0.00001) return "1";
+        let h1=1, h2=0, k1=0, k2=1, b = dec;
+        do {
+            let a = Math.floor(b);
+            let aux = h1; h1 = a*h1+h2; h2 = aux;
+            aux = k1; k1 = a*k1+k2; k2 = aux;
+            if(Math.abs(b-a) < 1e-10) break;
+            b = 1/(b-a);
+        } while (Math.abs(dec-h1/k1) > 1e-6 && k1 < 10000);
+        return h1 + "/" + k1;
+    }
+
+    window.onload = initDemo;
+</script>
+</body>
+</html>
